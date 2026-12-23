@@ -11,7 +11,7 @@ const D = today(), d = n => addDays(D, n);
 const DEF = {
   profile: { name: '', lang: 'he', interests: [], hobbies: [], subjects: [], style: '', routine: '', transport: [], goals: '', onboarded: false, birthday: '' },
   settings: { theme: 'blossom', dark: 'auto', font: 'Rubik', bg: 'aurora', anim: true, aiName: 'נובה', aiPersona: 'חמה ומעודדת', side: 'full',
-    order: WORLDS.map(w => w.id), active: Object.fromEntries(WORLDS.map(w => [w.id, true])),
+    order: WORLDS.map(w => w.id), active: Object.fromEntries(WORLDS.map(w => [w.id, false])),
     aiAccess: Object.fromEntries(WORLDS.map(w => [w.id, w.id !== 'me'])), memory: true, meLock: '', mode: 'school', autoMode: true,
     widgets: [['greet', 'l'], ['ai', 'm'], ['today', 'm'], ['homework', 'm'], ['exams', 's'], ['outfit', 's'], ['leave', 'm'], ['transport', 's'], ['money', 's'], ['song', 's'], ['habits', 'm'], ['countdown', 's'], ['notebooks', 'm'], ['weather', 's'], ['worlds', 'xl']],
     modes: {
@@ -176,7 +176,7 @@ function shell() {
   </nav>
   <main id="main"><div class="top"><h1 id="ptitle"></h1><label class="search">${ic('search')}<input id="qs" type="search" placeholder="${L('חיפוש בכל העולמות…', 'Search all worlds…')}" aria-label="${L('חיפוש', 'Search')}"></label>
   <button class="ib" data-go="prefs" aria-label="${L('התאמה אישית', 'Customize')}">${ic('gear')}</button></div></main>
-  <nav class="bnav">${[['home', 'home', L('בית', 'Home')], ['w-school', 'school', L('לימודים', 'School')], ['w-life', 'life', L('יומן', 'Calendar')], ['w-style', 'style', L('ארון', 'Wardrobe')], ['worlds', 'builder', L('עולמות', 'Worlds')]].map(([r, i, l]) => `<button class="${route === r ? 'on' : ''}" data-go="${r}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>
+  <nav class="bnav">${[['home', 'home', L('בית', 'Home')], ...navList().slice(0, 3).map(w => ['w-' + w.id, w.icon, wName(w)]), ['worlds', 'builder', L('עולמות', 'Worlds')]].map(([r, i, l]) => `<button class="${route === r ? 'on' : ''}" data-go="${r}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>
   <button class="orbbtn" id="orb" aria-label="${L('לדבר עם', 'Talk to')} ${esc(S.settings.aiName)}"><div class="orb"></div></button>`;
 }
 app.addEventListener('click', e => {
@@ -298,7 +298,10 @@ export const nextBday = b => { const t = today(); let y = +t.slice(0, 4); let s 
 let editDash = false;
 function home(main) {
   const mode = currentMode(); const st = S.settings; const allowed = st.modes[mode]?.w;
-  const ws = st.widgets.filter(([k]) => WIDGETS[k] && (!allowed || allowed.includes(k)));
+  // a widget shows only when its world is turned on
+  const WW = { homework: 'school', exams: 'school', notebooks: 'school', outfit: 'style', transport: 'go', money: 'money', song: 'music', habits: 'life', countdown: 'life', today: 'life', leave: 'life' };
+  const ws = st.widgets.filter(([k]) => WIDGETS[k] && (!allowed || allowed.includes(k)) && (!WW[k] || st.active[WW[k]]) && !(k === 'worlds' && !navList().length));
+  if (!navList().length) main.insertAdjacentHTML('beforeend', `<div class="card" style="margin-bottom:16px;text-align:center"><h3 style="justify-content:center">${ic('builder')}${L('עוד אין לך עולמות', 'No worlds yet')}</h3><p class="muted">${L('בוחרים אילו עולמות להפעיל, וכל עולם שמפעילים מופיע כאן במסך הבית ובתפריט.', 'Choose which worlds to turn on. Each one appears here and in the menu.')}</p><button class="btn p" data-go="worlds" style="margin-top:8px">${ic('plus')}${L('בחירת עולמות', 'Choose worlds')}</button></div>`);
   main.insertAdjacentHTML('beforeend', `<div class="row" style="margin-bottom:14px"><div class="pill-row" style="flex:1">${Object.entries(st.modes).map(([k, m]) => `<button class="chip ${mode === k ? 'on' : ''}" data-a="mode" data-id="${k}">${esc(L(m.he, m.en))}</button>`).join('')}</div>
     <button class="btn s ${editDash ? 'p' : ''}" data-a="editdash">${ic('grip')}${editDash ? L('סיום עריכה', 'Done') : L('עריכת מסך', 'Edit layout')}</button></div>
     ${st.autoMode ? `<p class="small muted" style="margin:-6px 0 12px">${L('מצב אוטומטי לפי היומן והשעה', 'Mode switches automatically from your calendar')}</p>` : ''}
@@ -336,7 +339,7 @@ function worldsPage(main) {
   <div class="grid" id="wl">${st.order.map(id => WORLDS.find(w => w.id === id)).filter(Boolean).map(w => `<div class="card wtile" draggable="true" data-wid="${w.id}" style="--wc:${w.c};${st.active[w.id] ? '' : 'opacity:.5'}"><div class="row" style="width:100%"><span class="ic">${ic(w.icon)}</span><span class="sp"></span><button class="ib" data-a="up" data-id="${w.id}" aria-label="${L('הקדמה', 'Move up')}">${ic('up')}</button><button class="ib" data-a="dn" data-id="${w.id}" aria-label="${L('הזזה אחורה', 'Move down')}">${ic('down')}</button></div><b>${esc(wName(w))}</b><div class="row" style="width:100%"><button class="btn s p" data-go="w-${w.id}" ${st.active[w.id] ? '' : 'disabled'}>${L('כניסה', 'Open')}</button><button class="btn s" data-a="tog" data-id="${w.id}">${st.active[w.id] ? L('כיבוי', 'Turn off') : L('הפעלה', 'Turn on')}</button></div></div>`).join('')}
   ${S.custom.map(c => `<div class="card wtile" style="--wc:${c.color}"><span class="ic">${ic(c.icon || 'builder')}</span><b>${esc(c.name)}</b><span class="small muted">${c.archived ? L('בארכיון', 'Archived') : L('עולם אישי', 'Custom world')}</span><button class="btn s p" data-go="w-${c.id}">${L('כניסה', 'Open')}</button></div>`).join('')}</div>`);
   bindActions(main, {
-    tog: id => { st.active[id] = !st.active[id]; save('settings'); render(); },
+    tog: id => { st.active[id] = !st.active[id]; save('settings'); toast(st.active[id] ? L('העולם נוסף למסך הבית ולתפריט', 'World added to your home and menu') : L('העולם הוסר מהמסך. המידע שבו נשמר', 'World removed. Its data is kept')); render(); },
     up: id => { const i = st.order.indexOf(id); if (i > 0) { st.order.splice(i, 1); st.order.splice(i - 1, 0, id); save('settings'); render(); } },
     dn: id => { const i = st.order.indexOf(id); if (i < st.order.length - 1) { st.order.splice(i, 1); st.order.splice(i + 1, 0, id); save('settings'); render(); } },
   });
@@ -407,7 +410,7 @@ function prefs(main) {
 // ---------- universal search ----------
 export function searchAll(q) {
   q = q.trim().toLowerCase(); if (!q) return [];
-  const ok = w => S.settings.active[w] !== false; const hit = s => String(s || '').toLowerCase().includes(q); const R = [];
+  const ok = () => true; const hit = s => String(s || '').toLowerCase().includes(q); const R = [];
   if (ok('life')) { S.events.filter(e => hit(e.title) || hit(e.place)).forEach(e => R.push(['life', e.title, fmtD(e.date) + ' ' + e.start, 'w-life'])); S.tasks.filter(t => hit(t.title)).forEach(t => R.push(['life', t.title, L('משימה', 'Task'), 'w-life'])); }
   if (ok('school')) { S.homework.filter(h => hit(h.title) || hit(h.subject)).forEach(h => R.push(['school', h.title, h.subject, 'w-school'])); S.exams.filter(x => hit(x.subject) || hit(x.topic)).forEach(x => R.push(['school', L('מבחן: ', 'Exam: ') + x.subject, fmtD(x.date), 'w-school'])); S.notebooks.forEach(n => { if (hit(n.title)) R.push(['school', n.title, L('מחברת', 'Notebook'), 'w-school']); n.pages.forEach(p => { if (hit(p.title) || hit(S['pg_' + p.id]?.text)) R.push(['school', p.title, n.title, 'w-school']); }); }); S.cards.filter(c => hit(c.q) || hit(c.a)).forEach(c => R.push(['school', c.q, L('כרטיסייה', 'Flashcard'), 'w-school'])); }
   if (ok('style')) S.wardrobe.filter(i => hit(i.name) || hit(i.cat) || hit(i.brand)).forEach(i => R.push(['style', i.name, i.cat, 'w-style']));
@@ -609,6 +612,7 @@ export async function setupDictation(btn, target) {
 // ---------- boot ----------
 (async () => {
   await load(DEF);
+  if (!S.settings.worldsReset) { for (const k of Object.keys(S.settings.active)) S.settings.active[k] = false; S.settings.worldsReset = true; save('settings'); }
   removeOldSamples();
   applyTheme(); render();
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
