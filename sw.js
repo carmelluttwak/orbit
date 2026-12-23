@@ -1,7 +1,7 @@
 // Orbit service worker: the app opens offline; data itself lives in IndexedDB and syncs when online.
 // Network first for app files, so updates arrive as soon as there is a connection.
-const CACHE = 'orbit-v5';
-const SHELL = ['./', 'index.html', 'app.css', 'manifest.json', 'icon-192.png', 'js/app.js', 'js/core.js', 'js/cloud.js', 'js/config.js', 'js/family.js', 'js/life.js', 'js/school.js', 'js/style.js', 'js/worlds.js'];
+const CACHE = 'orbit-v6';
+const SHELL = ['./', 'index.html', 'app.css', 'manifest.json', 'logo-192.png', 'js/app.js', 'js/core.js', 'js/cloud.js', 'js/config.js', 'js/family.js', 'js/life.js', 'js/school.js', 'js/style.js', 'js/worlds.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -95,7 +95,7 @@ export function startLive() {
 }
 function notify(title, body) {
   toast(`${title}: ${body}`);
-  try { if (document.visibilityState !== 'visible' && Notification?.permission === 'granted') new Notification(title, { body, icon: 'icon-192.png' }); } catch { }
+  try { if (document.visibilityState !== 'visible' && Notification?.permission === 'granted') new Notification(title, { body, icon: 'logo-192.png' }); } catch { }
 }
 export const rideStatus = s => ({ pending: L('ממתין', 'Waiting'), approved: L('אושר', 'Approved'), declined: L('לא מתאים', 'Declined'), other_time: L('הוצעה שעה אחרת', 'Other time suggested') }[s] || s);
 
