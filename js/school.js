@@ -71,7 +71,7 @@ const PENS = { pen: { w: 2.5, a: 1 }, pencil: { w: 1.6, a: .75 }, marker: { w: 1
 function editor(v, draw, ctx) {
   const nb = S.notebooks.find(n => n.id === openNb), pg = nb?.pages.find(p => p.id === openPg); if (!pg) { openPg = null; return draw(); }
   const st = { tool: 'pen', color: '#2a2540', size: 1, zoom: 1, px: 0, py: 0, shape: 'rect' };
-  let data = { strokes: [], texts: [], images: [] }, undo = [], redo = [], sel = null;
+  let data = { strokes: [], texts: [], images: [] }, undo = [], redo = [], sel = null, imSel = null, imDrag = null;
   const sw = ['#2a2540', '#3b6fd8', '#d8345f', '#1c9e74', '#8a4fe0', '#f5a623', '#ffe14d', '#ff9ccf'];
   v.innerHTML = `<div class="nbwrap"><div class="row"><button class="btn s" data-a="close">${ic(S.profile.lang === 'en' ? 'left' : 'right')}${esc(nb.title)}</button><input type="text" id="pgt" value="${esc(pg.title)}" style="flex:1;max-width:340px"><button class="ib ${pg.bm ? 'on' : ''}" data-a="bm" title="${L('סימנייה', 'Bookmark')}">${ic('bookmark')}</button>
     <select id="pgpaper" style="width:auto">${PAPERS().map(([k, l]) => `<option value="${k}" ${pg.paper === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn s" data-a="export">${ic('down')}${L('ייצוא', 'Export')}</button><button class="btn s d" data-a="pdel">${ic('trash')}</button></div>
@@ -96,7 +96,7 @@ function editor(v, draw, ctx) {
     if (p === 'dots') for (let y = Math.floor(y0 / 24) * 24; y < y1; y += 24) for (let x = Math.floor(x0 / 24) * 24; x < x1; x += 24) { g.beginPath(); g.arc(x, y, 1.2, 0, 7); g.fill(); }
     g.restore();
   }
-  const img = src => { if (!imgCache[src]) { const i = new Image(); i.onload = paint; i.src = src; imgCache[src] = i; } return imgCache[src]; };
+  const img = src => { if (!imgCache[src]) { const i = new Image(); i.onload = () => paint(); i.src = src; imgCache[src] = i; } return imgCache[src]; };
   function drawStroke(s) {
     g.save(); g.globalAlpha = s.a ?? 1; g.strokeStyle = s.c; g.fillStyle = s.c; g.lineWidth = s.w; g.lineCap = 'round'; g.lineJoin = 'round';
     if (s.k === 'marker') g.globalCompositeOperation = 'multiply';
@@ -114,6 +114,10 @@ function editor(v, draw, ctx) {
     for (const s of data.strokes) drawStroke(s);
     for (const t of data.texts || []) { g.save(); g.fillStyle = t.c || '#2a2540'; g.font = `${t.s || 20}px ${getComputedStyle(document.body).fontFamily}`; g.textAlign = S.profile.lang === 'en' ? 'left' : 'right'; g.direction = S.profile.lang === 'en' ? 'ltr' : 'rtl'; t.v.split('\n').forEach((ln, i) => g.fillText(ln, t.x, t.y + i * (t.s || 20) * 1.3)); g.restore(); }
     if (live) drawStroke(live);
+    const si = data.images?.[imSel];
+    if (si) { const R = 13 / st.zoom; g.save(); g.setLineDash([6, 4]); g.strokeStyle = '#7a5cff'; g.lineWidth = 2 / st.zoom; g.strokeRect(si.x, si.y, si.w, si.h); g.setLineDash([]);
+      g.fillStyle = '#7a5cff'; g.beginPath(); g.arc(si.x + si.w, si.y + si.h, R, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(si.x + si.w - R * .45, si.y + si.h - R * .45); g.lineTo(si.x + si.w + R * .45, si.y + si.h + R * .45); g.stroke();
+      g.fillStyle = '#e0435f'; g.beginPath(); g.arc(si.x, si.y, R, 0, 7); g.fill(); g.beginPath(); g.moveTo(si.x - R * .4, si.y - R * .4); g.lineTo(si.x + R * .4, si.y + R * .4); g.moveTo(si.x + R * .4, si.y - R * .4); g.lineTo(si.x - R * .4, si.y + R * .4); g.stroke(); g.restore(); }
     if (sel?.box) { const b = sel.box; g.save(); g.setLineDash([6, 4]); g.strokeStyle = '#7a5cff'; g.lineWidth = 1.5 / st.zoom; g.strokeRect(b[0] + (sel.dx || 0), b[1] + (sel.dy || 0), b[2] - b[0], b[3] - b[1]); g.restore(); }
     if (sel?.path) { g.save(); g.setLineDash([5, 4]); g.strokeStyle = '#7a5cff'; g.lineWidth = 1.5 / st.zoom; g.beginPath(); sel.path.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.restore(); }
   }
@@ -130,6 +134,16 @@ function editor(v, draw, ctx) {
     if (e.pointerType === 'touch' && Date.now() - lastPenTime < 1500) return; // palm rejection while using stylus
     if (pts.size === 2) { cur = null; const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: st.zoom, px: st.px, py: st.py, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; paint(); return; }
     const [x, y] = toPage(e.offsetX, e.offsetY);
+    // pictures: drag to move, purple corner to resize, red corner to delete
+    const near = (px, py) => Math.hypot(x - px, y - py) < 20 / st.zoom;
+    const si = data.images?.[imSel];
+    if (si) {
+      if (near(si.x, si.y)) { snapshot(); data.images.splice(imSel, 1); imSel = null; persist(); paint(); return; }
+      if (near(si.x + si.w, si.y + si.h)) { snapshot(); imDrag = { r: true }; return; }
+      if (x > si.x && x < si.x + si.w && y > si.y && y < si.y + si.h) { snapshot(); imDrag = { ox: x - si.x, oy: y - si.y }; return; }
+      imSel = null; paint();
+    }
+    if (st.tool === 'hand' || st.tool === 'lasso') { const hit = (data.images || []).findLastIndex(m => x > m.x && x < m.x + m.w && y > m.y && y < m.y + m.h); if (hit >= 0) { imSel = hit; paint(); return; } }
     if (st.tool === 'hand') { panStart = [e.offsetX, e.offsetY, st.px, st.py]; return; }
     if (st.tool === 'text') { addText(x, y); return; }
     if (st.tool === 'lasso') {
@@ -147,6 +161,7 @@ function editor(v, draw, ctx) {
     if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const z = Math.max(.4, Math.min(4, pinch.z * d / pinch.d)); const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2; st.zoom = z; st.px = cx - (pinch.cx - pinch.px) * z / pinch.z; st.py = cy - (pinch.cy - pinch.py) * z / pinch.z; paint(); return; }
     if (panStart) { st.px = panStart[2] + e.offsetX - panStart[0]; st.py = panStart[3] + e.offsetY - panStart[1]; paint(); return; }
     const [x, y] = toPage(e.offsetX, e.offsetY);
+    if (imDrag && data.images?.[imSel]) { const m = data.images[imSel]; if (imDrag.r) { const ratio = m.h / m.w; m.w = Math.max(40, x - m.x); m.h = m.w * ratio; } else { m.x = x - imDrag.ox; m.y = y - imDrag.oy; } paint(); return; }
     if (st.tool === 'lasso' && sel) { if (sel.drag) { sel.dx = x - sel.drag[0]; sel.dy = y - sel.drag[1]; sel.items.forEach(s => { s.dx = (s._dx || 0) + sel.dx; s.dy = (s._dy || 0) + sel.dy; }); paint(); } else if (sel.path) { sel.path.push([x, y]); paint(); } return; }
     if (!cur) return;
     if (cur.erase) { eraseAt(x, y); return; }
@@ -156,6 +171,7 @@ function editor(v, draw, ctx) {
   });
   const end = e => {
     pts.delete(e.pointerId); if (pts.size < 2) pinch = null; panStart = null;
+    if (imDrag) { imDrag = null; persist(); paint(); return; }
     if (st.tool === 'lasso' && sel) {
       if (sel.drag) { sel.items.forEach(s => { s._dx = s.dx; s._dy = s.dy; }); sel.drag = null; sel.box = sel.box.map((v, i) => v + (i % 2 ? sel.dy : sel.dx)); sel.dx = sel.dy = 0; persist(); paint(); showMenu(); return; }
       if (sel.path && sel.path.length > 3) { const P = sel.path; const inside = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
@@ -239,7 +255,7 @@ function editor(v, draw, ctx) {
     catch (e) { b.querySelector('#ocro').textContent = e?.code === 'noimg' ? L('זיהוי תמונה לא זמין בתצוגה הזו.', 'Image recognition unavailable here.') : aiErr(e); }
   }
   $('#colx').oninput = e => st.color = e.target.value; $('#sz').oninput = e => st.size = +e.target.value; $('#shp').onchange = e => st.shape = e.target.value;
-  $('#imgin').onchange = async e => { const f = e.target.files[0]; if (!f) return; const src = await savePhoto(f, 900); const i = new Image(); i.onload = () => { snapshot(); const k = Math.min(1, (W / st.zoom * .6) / i.width); const [x, y] = toPage(20, 20); (data.images ??= []).push({ src, x, y, w: i.width * k, h: i.height * k }); persist(); paint(); }; i.src = src; };
+  $('#imgin').onchange = async e => { const f = e.target.files[0]; if (!f) return; const src = await savePhoto(f, 900); const i = new Image(); i.onload = () => { snapshot(); const w = Math.min(i.width, W / st.zoom * .4, 260), h = i.height * w / i.width; const [cx, cy] = toPage(W / 2, Math.min(H, innerHeight) / 3); (data.images ??= []).push({ src, x: cx - w / 2, y: Math.max(0, cy - h / 2), w, h }); imSel = data.images.length - 1; persist(); paint(); toast(L('גררי את התמונה כדי להזיז. העיגול הסגול בפינה משנה גודל, ה-× האדום מוחק. כדי לבחור אותה שוב: כלי היד או הלאסו.', 'Drag to move. Purple corner resizes, red × deletes. To select it again, use the hand or lasso tool.')); }; i.src = src; e.target.value = ''; };
   $('#pgt').onchange = e => { pg.title = e.target.value; save('notebooks'); };
   $('#pgpaper').onchange = e => { pg.paper = e.target.value; save('notebooks'); paint(); };
   bindActions(v.querySelector('.row'), {
