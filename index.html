@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbit</title>
+<meta name="claude:search" content="Orbit is a personal life app for teenagers, in Hebrew and English, made of connected worlds: school notebooks with stylus drawing, a wardrobe with laundry tracking and outfit ideas, a calendar, money, diary, dance, friends, rides and more. A glowing orb opens an AI assistant that can turn a messy message into calendar entries, tasks and reminders for approval. Soft glass cards on baby blue, lavender and pink gradients. Like a personal planner, digital notebook and life organizer in one.">
+<meta name="theme-color" content="#cfe3ff">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Orbit">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Heebo:wght@400;500;700&family=Assistant:wght@400;600;700&family=Varela+Round&family=Secular+One&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div id="app">
+  <div class="boot"><div class="orb big"></div><p>Orbit</p></div>
+</div>
+<div id="sheet" hidden></div>
+<div id="modal" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "Orbit",
+  "short_name": "Orbit",
+  "description": "החיים שלי במקום אחד: לימודים, ארון, יומן, חברים, הסעות ועוד",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f1ff",
+  "theme_color": "#cfe3ff",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
