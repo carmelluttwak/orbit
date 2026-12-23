@@ -1,11 +1,11 @@
 // School world: notebooks (stylus canvas), Study Buddy, homework, exam center, flashcards, games, grades, school bag, missed class, focus.
-import { $, $$, esc, uid, today, addDays, daysUntil, L, fmtD, dayName, parseD, ic, S, save, savePage, getPage, dropPage, logAct, toast, modal, closeModal, formBox, confirmBox, bindActions, ask, askJSON, aiErr, savePhoto, getAI } from './core.js';
+import { $, $$, esc, uid, today, addDays, daysUntil, L, fmtD, dayName, parseD, ic, S, save, savePage, getPage, dropPage, logAct, toast, modal, closeModal, formBox, confirmBox, bindActions, ask, askJSON, aiErr, savePhoto, getAI, fileBlob } from './core.js';
 import { eventsOn } from './life.js';
 
 let tab = 'notes', openNb = null, openPg = null;
 export function schoolView(main, ctx) {
-  const tabs = [['notes', L('מחברות', 'Notebooks')], ['hw', L('שיעורי בית', 'Homework')], ['exams', L('מרכז מבחנים', 'Exam center')], ['cards', L('כרטיסיות', 'Flashcards')], ['games', L('משחקי למידה', 'Study games')], ['grades', L('ציונים', 'Grades')], ['bag', L('תיק חכם', 'Smart bag')], ['missed', L('פספסתי שיעור', 'Missed class')], ['focus', L('מצב פוקוס', 'Focus')], ['tt', L('מערכת שעות', 'Timetable')], ['mashov', L('ייבוא ממשוב', 'Import from Mashov')]];
-  const draw = () => { $('#sbody')?.remove(); main.insertAdjacentHTML('beforeend', `<div id="sbody"><div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div><div id="sv"></div></div>`); $('#sbody .tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; openPg = null; draw(); } }; const v = $('#sv'); ({ notes, hw, exams, cards, games, grades, bag, missed, focus, tt, mashov }[tab])(v, draw, ctx); };
+  const tabs = [['notes', L('מחברות', 'Notebooks')], ['books', L('ספרי הלימוד שלי', 'My textbooks')], ['hw', L('שיעורי בית', 'Homework')], ['exams', L('מרכז מבחנים', 'Exam center')], ['cards', L('כרטיסיות', 'Flashcards')], ['games', L('משחקי למידה', 'Study games')], ['grades', L('ציונים', 'Grades')], ['bag', L('תיק חכם', 'Smart bag')], ['missed', L('פספסתי שיעור', 'Missed class')], ['focus', L('מצב פוקוס', 'Focus')], ['tt', L('מערכת שעות', 'Timetable')], ['mashov', L('ייבוא ממשוב', 'Import from Mashov')]];
+  const draw = () => { $('#sbody')?.remove(); main.insertAdjacentHTML('beforeend', `<div id="sbody"><div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div><div id="sv"></div></div>`); $('#sbody .tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; openPg = null; draw(); } }; const v = $('#sv'); ({ notes, books, hw, exams, cards, games, grades, bag, missed, focus, tt, mashov }[tab])(v, draw, ctx); };
   draw();
 }
 
@@ -209,7 +209,7 @@ function editor(v, draw, ctx) {
     const run = async q => {
       try {
         const blob = await blobP; const s = await (await import('./core.js')).getAI(); const lim = s?.limits ? await s.limits() : {};
-        const prompt = `את חברותא ללמידה של נערה בכיתה בבית ספר בישראל. מחברת: ${nb.title} (${nb.subject || ''}), עמוד: ${pg.title}. טקסט מוקלד/מזוהה בעמוד: ${(data.text || '').slice(0, 1500)}. עמודים אחרים באותו מקצוע: ${related.join(', ')}. אם משהו מתאים לעמוד אחר, צייני את שם העמוד. ${q}. עני בעברית ברורה ובקצרה. ${lim?.images ? 'מצורפת תמונה של הקטע שסומן בלאסו.' : 'אין תמונה, עבדי לפי הטקסט.'}`;
+        const prompt = `את חברותא ללמידה של נערה בכיתה בבית ספר בישראל. ${bookText(nb.subject)} מחברת: ${nb.title} (${nb.subject || ''}), עמוד: ${pg.title}. טקסט מוקלד/מזוהה בעמוד: ${(data.text || '').slice(0, 1500)}. עמודים אחרים באותו מקצוע: ${related.join(', ')}. אם משהו מתאים לעמוד אחר, צייני את שם העמוד. ${q}. עני בעברית ברורה ובקצרה. ${lim?.images ? 'מצורפת תמונה של הקטע שסומן בלאסו.' : 'אין תמונה, עבדי לפי הטקסט.'}`;
         hist.push({ role: 'user', content: prompt });
         const r = await ask(hist, { cache: false, ...(lim?.images ? { images: [blob] } : {}), onText: ({ text }) => out.textContent = text });
         out.textContent = r.text; hist.push({ role: 'assistant', content: r.text });
@@ -290,7 +290,7 @@ function exams(v, draw, ctx) {
     rev: d => { tab = 'cards'; v._deck = d; draw(); },
     prac: async id => { const x = S.exams.find(e => e.id === id); const box = modal(`<h3>${L('מבחן תרגול', 'Practice exam')}: ${esc(x.subject)}</h3><div id="pxo" style="margin-top:10px">…</div>`, { wide: true });
       const mis = (S.w.school?.mistakes || []).filter(m => m.deck === x.subject).map(m => m.q).slice(0, 10);
-      try { const r = await askJSON(`צרי מבחן תרגול ב${x.subject} לנערה בחטיבת ביניים/תיכון בישראל. חומר: ${x.topic}. שאלות שטעתה בהן בעבר: ${mis.join('; ')}. החזירי JSON בלבד: {"questions":[{"q":"שאלה","options":["א","ב","ג","ד"],"answer":0,"why":"הסבר קצר"}]} עם 6 שאלות.`);
+      try { const r = await askJSON(`צרי מבחן תרגול ב${x.subject} לנערה בחטיבת ביניים/תיכון בישראל. ${bookText(x.subject)} חומר: ${x.topic}. שאלות שטעתה בהן בעבר: ${mis.join('; ')}. החזירי JSON בלבד: {"questions":[{"q":"שאלה","options":["א","ב","ג","ד"],"answer":0,"why":"הסבר קצר"}]} עם 6 שאלות.`);
         const Q = r.questions || []; let score = 0, done = 0;
         box.querySelector('#pxo').innerHTML = Q.map((q, i) => `<div class="card" style="margin-bottom:10px" data-qi="${i}"><b>${i + 1}. ${esc(q.q)}</b><div class="col" style="margin-top:8px">${q.options.map((o, j) => `<button class="btn" data-o="${j}" style="justify-content:flex-start">${esc(o)}</button>`).join('')}</div><p class="small" hidden></p></div>`).join('') + `<p id="pxs"></p>`;
         box.querySelector('#pxo').onclick = e => { const b = e.target.closest('[data-o]'); if (!b) return; const c = b.closest('[data-qi]'); if (c.dataset.done) return; c.dataset.done = 1; const q = Q[c.dataset.qi]; const ok = +b.dataset.o === q.answer; if (ok) score++; else { S.w.school ??= {}; (S.w.school.mistakes ??= []).push({ deck: x.subject, q: q.q, d: today() }); save('w'); } done++; b.style.background = ok ? '#bff0dc' : '#ffc2d0'; c.querySelector('p').hidden = false; c.querySelector('p').textContent = (ok ? '✓ ' : '✗ ') + q.why; if (done === Q.length) { box.querySelector('#pxs').innerHTML = `<b>${L('ציון', 'Score')}: ${Math.round(score / Q.length * 100)}</b>`; logAct('practice', L(`מבחן תרגול ב${x.subject}: ${score}/${Q.length}`, `Practice ${x.subject}: ${score}/${Q.length}`), 'school'); } };
@@ -466,4 +466,81 @@ function mashov(v, draw) {
       };
     } catch (er) { o.textContent = er?.code === 'noimg' ? L('העוזר לא יכול לקרוא תמונות כאן.', 'The assistant cannot read images here.') : aiErr(er); }
   };
+}
+
+// ---------------- my textbooks ----------------
+// Orbit never copies a textbook: the student adds photos of the pages she is working on,
+// and the assistant explains in the method and terms of her book, grade and chapter.
+export const myBooks = () => ((S.w.school ??= {}).books ??= []);
+export function bookText(subject) {
+  const b = myBooks().filter(x => !subject || x.subject === subject); if (!b.length) return '';
+  return 'ספרי הלימוד שלה: ' + b.map(x => `${x.subject}: "${x.title}"${x.grade ? `, כיתה ${x.grade}` : ''}${x.chapter ? `, עכשיו בפרק: ${x.chapter}` : ''}${x.topic ? ` (נושא: ${x.topic})` : ''}`).join('; ') + '. הסבירי ותרגלי ברמה, בשיטה ובמושגים של הספר והכיתה האלה לפי תוכנית הלימודים בישראל, ואל תקפצי לשיטות או חומר של כיתות גבוהות יותר. אל תטעני שאת מצטטת מהספר: יש לך רק עמודים שהיא צילמה.';
+}
+let openBook = null;
+function books(v, draw) {
+  const B = myBooks();
+  const open = B.find(b => b.id === openBook);
+  if (open) {
+    const chs = [...new Set(open.pages.map(p => p.chapter || ''))];
+    v.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn s" data-a="back">${ic(S.profile.lang === 'en' ? 'left' : 'right')}</button><h2 style="flex:1">${esc(open.title)}</h2><button class="btn s" data-a="edit">${ic('edit')}${L('עריכה', 'Edit')}</button></div>
+      <div class="card"><p class="small">${esc(open.subject)}${open.grade ? ' · ' + L('כיתה ', 'Grade ') + esc(open.grade) : ''} · ${L('עכשיו בפרק: ', 'Current chapter: ')}<b>${esc(open.chapter || '—')}</b>${open.topic ? ' · ' + esc(open.topic) : ''}</p>
+        <label class="btn p" style="margin-top:8px">${ic('image')}${L('הוספת צילומי עמודים', 'Add page photos')}<input type="file" id="bkf" accept="image/*" multiple hidden></label>
+        <p class="small muted">${L('מצלמים רק את העמודים שלומדים עכשיו. הצילומים נשמרים אצלך (ובחשבון שלך, אם יש), ולא משותפים עם אף אחד.', 'Photograph only the pages you are studying. Photos stay private to you.')}</p></div>
+      ${chs.map(ch => `<div class="card" style="margin-top:12px"><h3>${ic('book')}${esc(ch || L('בלי פרק', 'No chapter'))}</h3><div class="wgrid">${open.pages.filter(p => (p.chapter || '') === ch).map(p => `<div class="item" data-a="page" data-id="${p.id}" style="cursor:pointer"><img src="${esc(p.photo)}" alt="" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:cover"><div class="small" style="padding:6px">${esc(p.title || '')}</div></div>`).join('')}</div></div>`).join('') || `<div class="empty" style="margin-top:12px">${L('עוד אין עמודים', 'No pages yet')}</div>`}`;
+    $('#bkf').onchange = async e => {
+      const files = [...e.target.files]; if (!files.length) return; toast(L('שומרת את העמודים…', 'Saving pages…'));
+      for (const f of files) { const photo = await savePhoto(f, 1600); open.pages.push({ id: uid(), photo, chapter: open.chapter || '', title: L('עמוד ', 'Page ') + (open.pages.length + 1), date: today() }); }
+      save('w'); logAct('school', L('נוספו עמודים מ', 'Pages added from ') + open.title, 'school'); draw();
+    };
+    bindActions(v, {
+      back: () => { openBook = null; draw(); },
+      edit: () => bookForm(open, draw),
+      page: id => pageHelp(open, open.pages.find(p => p.id === id), draw),
+    });
+    return;
+  }
+  v.innerHTML = `<div class="card"><h3>${ic('book')}${L('ספרי הלימוד שלי', 'My textbooks')}<span class="sp"></span><button class="btn s p" data-a="add">${ic('plus')}${L('ספר', 'Book')}</button></h3>
+    <p class="small muted">${L('כשהעוזר יודע באיזה ספר ובאיזה פרק את, הוא מסביר בשיטה של הספר והכיתה שלך, גם בחברותא במחברות וגם במבחני תרגול.', 'When the assistant knows your book and chapter, it explains in your book\'s method, in Study Buddy and practice tests.')}</p>
+    ${B.map(b => `<div class="li" data-a="open" data-id="${b.id}" style="cursor:pointer"><span class="dot" style="--c:var(--a2)"></span><span class="t"><b>${esc(b.title)}</b><br><span class="small muted">${esc(b.subject)}${b.grade ? ' · ' + esc(b.grade) : ''} · ${L('פרק: ', 'Chapter: ')}${esc(b.chapter || '—')} · ${b.pages.length} ${L('עמודים', 'pages')}</span></span></div>`).join('') || `<div class="empty">${L('עוד אין ספרים. למשל: מתמטיקה, ארכימדס חלק א׳, כיתה ז׳.', 'No books yet.')}</div>`}</div>`;
+  bindActions(v, { add: () => bookForm(null, draw), open: id => { openBook = id; draw(); } });
+}
+async function bookForm(b, draw) {
+  const subjects = [...new Set([...S.profile.subjects || [], ...Object.values(S.timetable).flat(), 'מתמטיקה'])].filter(Boolean);
+  const r = await formBox(b ? L('עריכת ספר', 'Edit book') : L('ספר לימוד', 'Textbook'), [
+    { k: 'subject', label: L('מקצוע', 'Subject'), type: 'select', options: subjects.map(s => [s, s]) },
+    { k: 'title', label: L('שם הספר', 'Book title'), value: L('ארכימדס חלק א׳', '') },
+    { k: 'grade', label: L('כיתה', 'Grade'), value: 'ז׳' },
+    { k: 'chapter', label: L('הפרק שלומדים עכשיו', 'Current chapter') },
+    { k: 'topic', label: L('נושא (לא חובה)', 'Topic (optional)') },
+  ], b || {}, { del: !!b });
+  if (!r) return;
+  if (r === '__delete') { if (await confirmBox(L('למחוק את הספר ואת כל הצילומים שלו?', 'Delete this book and its photos?'), L('מחיקה', 'Delete'))) { S.w.school.books = myBooks().filter(x => x !== b); save('w'); draw(); } return; }
+  if (b) Object.assign(b, r); else myBooks().push({ id: uid(), ...r, pages: [] });
+  save('w'); draw();
+}
+function pageHelp(book, p, draw) {
+  const box = modal(`<div class="row"><h3 style="flex:1">${esc(book.title)} · ${esc(p.title || '')}</h3><button class="ib" data-close>${ic('x')}</button></div>
+    <img src="${esc(p.photo)}" alt="" style="width:100%;max-height:45vh;object-fit:contain;border-radius:12px;margin:8px 0;background:#fff">
+    <div class="row" style="flex-wrap:wrap">${[['explain', L('הסבר את העמוד', 'Explain the page')], ['hint', L('רמז לתרגיל', 'A hint')], ['similar', L('תרגיל דומה לתרגול', 'A similar exercise')], ['summary', L('סיכום קצר', 'Short summary')]].map(([k, l]) => `<button class="btn s" data-k="${k}">${l}</button>`).join('')}
+      <label class="btn s">${ic('image')}${L('בדיקת הפתרון שלי (צילום)', 'Check my solution (photo)')}<input type="file" id="pgsol" accept="image/*" hidden></label></div>
+    <input type="text" id="pgq" placeholder="${L('או לשאול שאלה, למשל: לא הבנתי את תרגיל 4', 'Or ask, e.g. I don\'t get exercise 4')}" style="margin-top:8px">
+    <div id="pgout" style="white-space:pre-wrap;margin-top:10px"></div>
+    <div class="row" style="margin-top:10px"><label class="f small" style="flex:1">${L('שם העמוד', 'Page name')}<input type="text" id="pgt" value="${esc(p.title || '')}"></label><label class="f small" style="flex:1">${L('פרק', 'Chapter')}<input type="text" id="pgc" value="${esc(p.chapter || '')}"></label><button class="ib" id="pgdel" title="${L('מחיקה', 'Delete')}">${ic('trash')}</button></div>`, { wide: true, onClose: () => { p.title = $('#pgt')?.value ?? p.title; save('w'); draw(); } });
+  box.querySelector('#pgt').onchange = e => { p.title = e.target.value; save('w'); };
+  box.querySelector('#pgc').onchange = e => { p.chapter = e.target.value; save('w'); };
+  box.querySelector('#pgdel').onclick = async () => { if (await confirmBox(L('למחוק את הצילום?', 'Delete this photo?'), L('מחיקה', 'Delete'))) { book.pages = book.pages.filter(x => x !== p); save('w'); closeModal(); draw(); } };
+  const out = box.querySelector('#pgout');
+  const Q = { explain: 'הסבירי בפשטות את מה שמלמדים בעמוד, צעד אחר צעד, עם דוגמה אחת', hint: 'אם יש בעמוד תרגילים, תני רמז אחד לתרגיל הראשון שנראה לא פתור, בלי לפתור אותו', similar: 'צרי תרגיל אחד חדש דומה לתרגילים בעמוד, ואת הפתרון כתבי בסוף אחרי השורה "פתרון:" כדי שתוכל לנסות קודם', summary: 'סכמי ב-5 נקודות קצרות מה צריך לזכור מהעמוד' };
+  const run = async (q, extra = []) => {
+    out.textContent = '…';
+    try {
+      const s = await getAI(); if (!s) throw { code: 'demo' }; const lim = await s.limits(); if (!lim.images) throw { code: 'noimg' };
+      const img = await fileBlob(p.photo);
+      const r = await ask(`את חברותא ללמידה של תלמידה בבית ספר בישראל. ${bookText(book.subject)} התמונה הראשונה היא עמוד שהיא צילמה מהספר "${book.title}" (פרק: ${p.chapter || book.chapter || 'לא צוין'}).${extra.length ? ' התמונה השנייה היא הפתרון שלה.' : ''} ${q}. עני בעברית פשוטה, קצר וברור. אל תעשי במקומה את כל שיעורי הבית: עזרי לה להבין.`, { images: [img, ...extra], onText: ({ text }) => out.textContent = text });
+      out.textContent = r.text;
+    } catch (e) { out.textContent = e?.code === 'noimg' ? L('העוזר לא יכול לקרוא תמונות כאן.', 'The assistant cannot read images here.') : aiErr(e); }
+  };
+  box.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) run(Q[k]); });
+  box.querySelector('#pgq').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) run(e.target.value.trim()); };
+  box.querySelector('#pgsol').onchange = e => { const f = e.target.files[0]; if (f) run('בדקי את הפתרון שלה לתרגילים שבעמוד. אם יש טעות, הראי באיזה שלב היא קרתה ותני רמז לתיקון, בלי לכתוב את הפתרון המלא', [f]); };
 }

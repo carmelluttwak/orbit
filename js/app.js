@@ -1,7 +1,7 @@
 // Orbit shell: defaults, router, navigation, onboarding, dashboard, assistant, settings, search, time machine, wrapped.
 import { $, $$, esc, uid, today, addDays, parseD, daysUntil, nowHM, hm2m, m2hm, L, ils, fmtD, dayName, DAYS_HE, ic, WORLDS, wName, S, load, save, initRemote, sync, logAct, toast, modal, closeModal, formBox, confirmBox, bindActions, ask, askJSON, aiOK, aiErr, getAI, wipeAll, exportJSON, savePhoto, webDictation, CL } from './core.js';
 import { signInView, accountCard, wireAccount, familyPage, startLive, isParent, publishBusy } from './family.js';
-import { schoolView } from './school.js';
+import { schoolView, bookText } from './school.js';
 import { styleView, suggestOutfit } from './style.js';
 import { lifeView, eventsOn, freeSlots, eventForm } from './life.js';
 import { worldViews, decideTool, parallelMe, fixMyDay, beforeYouLeave } from './worlds.js';
@@ -456,6 +456,7 @@ export function ctxText() {
   if (a.life) out.push('יומן 14 יום: ' + Array.from({ length: 14 }, (_, i) => addDays(today(), i)).map(dd => { const e = eventsOn(dd); return e.length ? `${dd}: ${e.map(x => `${x.title} ${x.start}-${x.end}`).join(', ')}` : ''; }).filter(Boolean).join(' | '));
   if (a.life) out.push('משימות פתוחות: ' + S.tasks.filter(t => !t.done).map(t => `${t.title} (עד ${t.due})`).join(', '));
   if (a.school) out.push('מבחנים: ' + S.exams.map(x => `${x.subject} ${x.date} ${x.topic}`).join(', ') + '. שיעורי בית: ' + S.homework.filter(h => !h.done).map(h => `${h.subject}: ${h.title} עד ${h.due}`).join(', ') + '. מערכת שעות: ' + JSON.stringify(S.timetable));
+  if (a.school && bookText()) out.push(bookText());
   if (a.style) out.push('ארון (רק זמינים): ' + S.wardrobe.filter(i => i.status === 'clean' || i.status === 'worn').map(i => `${i.name} [${i.cat}]`).join(', ') + '. לא זמינים: ' + S.wardrobe.filter(i => !['clean', 'worn'].includes(i.status)).map(i => `${i.name} (${i.status})`).join(', '));
   if (a.money) { const m = monthMoney(); out.push(`כסף: יתרה ${m.bal}₪, הוצאות החודש ${m.out}₪ מתוך תקציב ${m.budget}₪. חובות: ${S.owe.map(o => `${o.dir === 'i_owe' ? 'אני חייבת ל' : 'חייבים לי '}${o.who} ${o.amount}₪`).join(', ')}. חסכונות: ${S.savings.map(s => `${s.name} ${s.saved}/${s.target}`).join(', ')}`); }
   if (a.social) out.push('חברות: ' + S.friends.map(f => `${f.name} (תחומי עניין: ${f.interests}; תקציב ${f.budget}; ימים פנויים ${(f.free || []).map(i => DAYS_HE_(i)).join('/')}; יום הולדת ${f.bday})`).join('; '));
