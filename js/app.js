@@ -89,6 +89,24 @@ const DEF = {
   gifts: [{ id: 'gf1', friend: 'f1', idea: 'סט צבעי אקריליק', price: 45, status: 'idea' }],
   log: [],
 };
+// Orbit starts empty: only what you add yourself appears. (The examples above stay only as a reference
+// for the data shapes; they are never loaded.)
+const SAMPLE_TT = JSON.stringify(DEF.timetable), SAMPLE_BUDGET = JSON.stringify(DEF.budget);
+for (const k of ['events', 'tasks', 'habits', 'exams', 'homework', 'grades', 'cards', 'notebooks', 'wardrobe', 'money', 'savings', 'owe', 'diary', 'friends', 'rides', 'gifts']) DEF[k] = [];
+DEF.timetable = {}; DEF.budget = {}; DEF.island = { xp: 0, placed: [] };
+const SAMPLE_ID = /^(e|t|h|x|hw|g|c|n|i|m|s|o|dy|f|r|gf)\d+$/;
+// Remove the example content that earlier versions put in, once, keeping everything the user added.
+function removeOldSamples() {
+  if (S.settings.sampleCleared) return;
+  for (const k of ['events', 'tasks', 'habits', 'exams', 'homework', 'grades', 'cards', 'wardrobe', 'money', 'savings', 'owe', 'diary', 'friends', 'rides', 'gifts']) if (Array.isArray(S[k])) S[k] = S[k].filter(x => !SAMPLE_ID.test(x.id));
+  // sample notebooks go only if nothing was written in them
+  S.notebooks = (S.notebooks || []).filter(n => !SAMPLE_ID.test(n.id) || n.pages.some(p => !/^p\d+$/.test(p.id) || S['pg_' + p.id]));
+  if (JSON.stringify(S.timetable) === SAMPLE_TT) S.timetable = {};
+  if (JSON.stringify(S.budget) === SAMPLE_BUDGET) S.budget = {};
+  if ((S.island?.placed || []).length === 2 && S.island.placed[0]?.k === 'tree' && S.island.placed[1]?.k === 'house') S.island.placed = [];
+  S.settings.sampleCleared = true;
+  save('events', 'tasks', 'habits', 'exams', 'homework', 'grades', 'cards', 'notebooks', 'wardrobe', 'money', 'savings', 'owe', 'diary', 'friends', 'rides', 'gifts', 'timetable', 'budget', 'island', 'settings');
+}
 
 // ---------- theme ----------
 const THEMES = {
@@ -238,7 +256,7 @@ function currentMode() {
 // ---------- dashboard ----------
 const WIDGETS = {
   greet: () => { const h = new Date().getHours(); const g = h < 12 ? L('בוקר טוב', 'Good morning') : h < 17 ? L('צהריים טובים', 'Good afternoon') : h < 21 ? L('ערב טוב', 'Good evening') : L('לילה טוב', 'Good night'); const evs = eventsOn(today()); const hw = S.homework.filter(x => !x.done && daysUntil(x.due) <= 1).length;
-    return `<div class="card greet" style="height:100%"><p class="small">${fmtD(today())}</p><h1>${g}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1><p>${L(`היום יש לך ${evs.length} אירועים ו-${hw} שיעורי בית להגשה קרובה.`, `Today: ${evs.length} events and ${hw} homework due soon.`)}</p>
+    return `<div class="card greet" style="height:100%"><p class="small">${fmtD(today())}</p><h1>${g}${S.profile.name ? ', ' + esc(S.profile.name) : ''}</h1><p>${!evs.length && !hw ? L('עוד אין כאן כלום. אפשר להתחיל מהיומן, מבית ספר או מהארון, או לספר לי הכול בפריקת מחשבות.', 'Nothing here yet. Start with your calendar, school or wardrobe, or tell me everything in a brain dump.') : L(`היום יש לך ${evs.length} אירועים ו-${hw} שיעורי בית להגשה קרובה.`, `Today: ${evs.length} events and ${hw} homework due soon.`)}</p>
     <div class="row" style="margin-top:12px"><button class="btn s" data-a="fixday">${ic('wand')}${L('תקני לי את היום', 'Fix my day')}</button><button class="btn s" data-a="brain">${ic('brain')}${L('פריקת מחשבות', 'Brain dump')}</button><button class="btn s" data-a="decide">${ic('sparkle')}${L('תחליטי בשבילי', 'Decide for me')}</button></div></div>`; },
   today: () => { const evs = eventsOn(today()); const free = freeSlots(today()); return card(L('הלו"ז של היום', "Today's schedule"), 'life', evs.length ? evs.map(e => `<div class="li"><span class="dot" style="--c:${e.color || 'var(--a2)'}"></span><span class="t">${esc(e.title)}</span><span class="muted">${e.start}–${e.end}</span></div>`).join('') + (free[0] ? `<p class="small muted" style="margin-top:6px">${L('זמן פנוי', 'Free time')}: ${free.slice(0, 2).map(f => `${f.from}–${f.to}`).join(', ')}</p>` : '') : empty(L('יום פנוי לגמרי', 'A totally free day')), 'w-life'); },
   homework: () => { const hw = S.homework.filter(x => !x.done).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5); return card(L('שיעורי בית', 'Homework'), 'school', hw.length ? hw.map(x => `<div class="li"><button class="chk" data-a="hwdone" data-id="${x.id}" aria-label="${L('סימון', 'Done')}"></button><span class="t">${esc(x.title)}<br><span class="muted small">${esc(x.subject)} · ${fmtD(x.due)}</span></span></div>`).join('') : empty(L('אין שיעורי בית פתוחים', 'No open homework')), 'w-school'); },
@@ -591,6 +609,7 @@ export async function setupDictation(btn, target) {
 // ---------- boot ----------
 (async () => {
   await load(DEF);
+  removeOldSamples();
   applyTheme(); render();
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
